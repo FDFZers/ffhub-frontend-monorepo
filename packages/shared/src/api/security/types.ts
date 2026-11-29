@@ -76,3 +76,30 @@ export interface TwoFactorSettingResponse {
 export interface UpdateTwoFactorRequest {
   enabled: boolean;
 }
+
+/** GET /security/app-notifications 的响应：是否允许第三方应用给自己发通知。 */
+export interface AppNotificationsSettingResponse {
+  enabled: boolean;
+}
+
+/** PUT /security/app-notifications 的请求体。 */
+export interface UpdateAppNotificationsRequest {
+  enabled: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// 用户名修改
+// ---------------------------------------------------------------------------
+
+/** GET /security/username 的响应：当前用户名与最近 365 天内的改名配额。 */
+export interface UsernameChangeStatus {
+  username: string;
+  /** 窗口内允许修改的次数。 */
+  limit: number;
+  used: number;
+  remaining: number;
+  window_days: number;
+  last_changed_at: DateString | null;
+  /** 配额用尽后最早一笔记录释放的时间；仍有剩余时为 null。 */
+  next_available_at: DateString | null;
+}

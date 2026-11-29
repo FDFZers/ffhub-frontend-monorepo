@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { OAuthRequestParams } from "../../utils/oauth.ts";
 
+import ConsentOptions from "./ConsentOptions.tsx";
 import OAuthAuthorizationCard from "./OAuthAuthorizationCard.tsx";
 import OAuthDecisionButtons, { type OAuthDecisionAction } from "./OAuthDecisionButtons.tsx";
 
@@ -18,6 +19,8 @@ export default function AuthorizationConsent({ request }: AuthorizationConsentPr
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [action, setAction] = useState<OAuthDecisionAction>(null);
+  const [allowNotifications, setAllowNotifications] = useState(false);
+  const [allowStats, setAllowStats] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -32,7 +35,11 @@ export default function AuthorizationConsent({ request }: AuthorizationConsentPr
       code_challenge: request.codeChallenge || undefined,
     })
       .then((data) => {
-        if (!cancelled) setPreview(data);
+        if (cancelled) return;
+        setPreview(data);
+        // 已有授权时沿用原设置，首次授权时按预览页的默认值。
+        setAllowNotifications(data.notifications_available && data.allow_notifications);
+        setAllowStats(data.stats_available && data.allow_stats);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -68,6 +75,8 @@ export default function AuthorizationConsent({ request }: AuthorizationConsentPr
         const result = await decideAuthorization({
           request_id: preview.request_id,
           approve,
+          allow_notifications: preview.notifications_available && allowNotifications,
+          allow_stats: preview.stats_available && allowStats,
         });
 
         if (!result.redirect_to) {
@@ -83,13 +92,27 @@ export default function AuthorizationConsent({ request }: AuthorizationConsentPr
         setAction(null);
       }
     },
-    [action, preview],
+    [action, preview, allowNotifications, allowStats],
   );
 
   return (
     <OAuthAuthorizationCard
       app={preview?.app}
       error={loadError}
+      extra={
+        preview ? (
+          <ConsentOptions
+            allowNotifications={allowNotifications}
+            allowStats={allowStats}
+            disabled={action !== null}
+            notificationsAvailable={preview.notifications_available}
+            onAllowNotificationsChange={setAllowNotifications}
+            onAllowStatsChange={setAllowStats}
+            statsAvailable={preview.stats_available}
+            userNotificationsEnabled={preview.user_notifications_enabled}
+          />
+        ) : null
+      }
       footer={
         preview ? (
           <OAuthDecisionButtons

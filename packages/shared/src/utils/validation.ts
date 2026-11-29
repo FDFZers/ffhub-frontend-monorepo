@@ -10,6 +10,11 @@ export function isValidUsername(value: string): boolean {
   return /^[a-zA-Z0-9_-]{4,32}$/.test(value);
 }
 
+/** 新用户名：基础规则之外，后端还要求至少包含一个字母或数字。 */
+export function isValidNewUsername(value: string): boolean {
+  return isValidUsername(value) && /[a-zA-Z0-9]/.test(value);
+}
+
 /** 密码：8-32 位，至少包含大写字母、小写字母和数字，允许常见符号。 */
 export function isValidPassword(value: string): boolean {
   return /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?\x60~]{8,32}$/.test(

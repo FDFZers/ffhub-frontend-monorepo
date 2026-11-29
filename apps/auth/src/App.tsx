@@ -1,3 +1,4 @@
+import AuthServiceUnavailable from "@repo/shared/components/AuthServiceUnavailable.tsx";
 import LoadingOverlay from "@repo/shared/components/LoadingOverlay.tsx";
 import { useSessionBootstrap } from "@repo/shared/hooks/useSessionBootstrap.ts";
 import ExternalRedirect from "@repo/shared/router/ExternalRedirect.tsx";
@@ -17,6 +18,7 @@ import ResetPassword from "./views/ResetPassword.tsx";
 export default function App() {
   const initialized = useSessionBootstrap();
   const loggedIn = useUserStore(selectIsLoggedIn);
+  const authError = useUserStore((state) => state.authError);
   const location = useLocation();
 
   return (
@@ -27,7 +29,9 @@ export default function App() {
             <Route
               path="/"
               element={
-                loggedIn ? (
+                authError && !loggedIn ? (
+                  <AuthServiceUnavailable error={authError} />
+                ) : loggedIn ? (
                   <ExternalRedirect to={SPACE_URL} />
                 ) : (
                   <Navigate replace to={{ pathname: "/login", search: location.search }} />

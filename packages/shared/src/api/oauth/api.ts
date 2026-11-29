@@ -30,10 +30,18 @@ export function getAuthorizePreview(params: AuthorizePreviewParams): Promise<Aut
   });
 }
 
-export function decideAuthorization(body: {
+export interface AuthorizationDecisionRequest {
   request_id: string;
   approve: boolean;
-}): Promise<AuthorizationDecisionResponse> {
+  /** 允许应用发送通知；缺省沿用预览页的记录。 */
+  allow_notifications?: boolean;
+  /** 允许应用更新统计数据；缺省沿用预览页的记录。 */
+  allow_stats?: boolean;
+}
+
+export function decideAuthorization(
+  body: AuthorizationDecisionRequest,
+): Promise<AuthorizationDecisionResponse> {
   return request<AuthorizationDecisionResponse>({
     method: "POST",
     baseURL: API_STUDENT_ID,
@@ -51,7 +59,14 @@ export function getDevicePreview(userCode: string): Promise<DeviceAuthorizationP
   });
 }
 
-export async function decideDevice(body: { user_code: string; approve: boolean }): Promise<void> {
+export interface DeviceDecisionRequest {
+  user_code: string;
+  approve: boolean;
+  allow_notifications?: boolean;
+  allow_stats?: boolean;
+}
+
+export async function decideDevice(body: DeviceDecisionRequest): Promise<void> {
   await request({
     method: "POST",
     baseURL: API_STUDENT_ID,

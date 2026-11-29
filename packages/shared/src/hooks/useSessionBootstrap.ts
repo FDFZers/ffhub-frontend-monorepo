@@ -27,6 +27,13 @@ export function useSessionBootstrap(): boolean {
           useUserStore.getState().clear();
         }
 
+        // 账号服务本身不可用（网络错误 / 非 JSON 响应）时不再尝试刷新，
+        // 也不能判定为未登录，否则 space 与 auth 会因为结论不一致来回跳转。
+        if (useUserStore.getState().authError !== null) {
+          console.warn("[FFHub] 账号服务不可用，跳过会话刷新", useUserStore.getState().authError);
+          return;
+        }
+
         if (useUserStore.getState().claims !== null) {
           markSessionHint();
         } else if (hasSessionHint()) {

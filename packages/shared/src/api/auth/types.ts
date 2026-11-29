@@ -17,8 +17,6 @@ export interface TokenClaims {
   /** 仅用户令牌携带：名下应用 ID。 */
   owned_apps?: number[];
   is_temporary: boolean;
-  /** 管理员重置过密码，前端应提示用户尽快重设。 */
-  password_reset_required?: boolean;
 }
 
 export interface RegisteredTokenClaims extends TokenClaims, JWTPayload {}

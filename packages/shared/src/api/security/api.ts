@@ -1,4 +1,5 @@
 import type {
+  AppNotificationsSettingResponse,
   BindingEmailResponse,
   BindingQQResponse,
   BindingsResponse,
@@ -8,7 +9,9 @@ import type {
   SessionListResponse,
   TOTPBindInitResponse,
   TwoFactorSettingResponse,
+  UpdateAppNotificationsRequest,
   UpdateTwoFactorRequest,
+  UsernameChangeStatus,
 } from "./types.ts";
 
 import { request } from "../api.ts";
@@ -219,5 +222,165 @@ export async function updateTwoFactorSetting(enabled: boolean): Promise<void> {
     baseURL: API_STUDENT_ID_INTERNAL,
     url: "/security/2fa",
     data: body,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 应用通知总开关
+// ---------------------------------------------------------------------------
+
+/** 查询当前账号是否接收第三方应用通知。 */
+export function getAppNotificationsSetting(): Promise<AppNotificationsSettingResponse> {
+  return request<AppNotificationsSettingResponse>({
+    method: "GET",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: "/security/app-notifications",
+  });
+}
+
+/** 修改第三方应用通知总开关；关闭后即使应用已获授权也不能发送。 */
+export async function updateAppNotificationsSetting(enabled: boolean): Promise<void> {
+  const body: UpdateAppNotificationsRequest = { enabled };
+  await request({
+    method: "PUT",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: "/security/app-notifications",
+    data: body,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 管理端：他人绑定信息（需要 bindings.read.* / bindings.write 权限）
+// ---------------------------------------------------------------------------
+
+/** 查询指定用户的绑定状态。 */
+export function getUserBindingStatus(userID: number): Promise<BindingsStatusResponse> {
+  return request<BindingsStatusResponse>({
+    method: "GET",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/security/binding/${userID}/status`,
+  });
+}
+
+/** 查询指定用户绑定的邮箱。 */
+export function getUserBindingEmail(userID: number): Promise<BindingEmailResponse> {
+  return request<BindingEmailResponse>({
+    method: "GET",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/security/binding/${userID}/email`,
+  });
+}
+
+/** 查询指定用户绑定的 QQ。 */
+export function getUserBindingQQ(userID: number): Promise<BindingQQResponse> {
+  return request<BindingQQResponse>({
+    method: "GET",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/security/binding/${userID}/qq`,
+  });
+}
+
+/** 管理员直接设置用户邮箱，绕过验证码校验。 */
+export async function setUserBindingEmail(userID: number, email: string): Promise<void> {
+  await request({
+    method: "PUT",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/security/binding/${userID}/email`,
+    data: { email },
+  });
+}
+
+/** 管理员删除用户的邮箱绑定。 */
+export async function deleteUserBindingEmail(userID: number): Promise<void> {
+  await request({
+    method: "DELETE",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/security/binding/${userID}/email`,
+  });
+}
+
+/** 管理员直接设置用户 QQ，绕过验证码校验。 */
+export async function setUserBindingQQ(userID: number, qq: string): Promise<void> {
+  await request({
+    method: "PUT",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/security/binding/${userID}/qq`,
+    data: { qq },
+  });
+}
+
+/** 管理员删除用户的 QQ 绑定。 */
+export async function deleteUserBindingQQ(userID: number): Promise<void> {
+  await request({
+    method: "DELETE",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/security/binding/${userID}/qq`,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 管理端：他人登录会话（需要 users.session.read / users.session.write 权限）
+// ---------------------------------------------------------------------------
+
+/** 查看指定用户的全部有效会话。 */
+export function listUserSessions(userID: number): Promise<SessionListResponse> {
+  return request<SessionListResponse>({
+    method: "GET",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/security/sessions/${userID}`,
+  });
+}
+
+/** 撤销指定用户的单个会话。 */
+export async function revokeUserSession(userID: number, sessionID: string): Promise<void> {
+  await request({
+    method: "DELETE",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/security/sessions/${userID}/${encodeURIComponent(sessionID)}`,
+  });
+}
+
+/** 撤销指定用户的全部会话与提权令牌。 */
+export async function revokeUserSessions(userID: number): Promise<void> {
+  await request({
+    method: "DELETE",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/security/sessions/${userID}`,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 账号注销
+// ---------------------------------------------------------------------------
+
+/** 注销当前账号；需要提权令牌，注销后所有会话失效。 */
+export async function deleteAccount(): Promise<void> {
+  await request({
+    method: "DELETE",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: "/security/account",
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 用户名修改（需要提权令牌；365 天内最多 2 次）
+// ---------------------------------------------------------------------------
+
+/** 查询当前用户名与剩余改名次数。 */
+export function getUsernameChangeStatus(): Promise<UsernameChangeStatus> {
+  return request<UsernameChangeStatus>({
+    method: "GET",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: "/security/username",
+  });
+}
+
+/** 修改自己的用户名，返回更新后的配额。 */
+export function changeUsername(username: string): Promise<UsernameChangeStatus> {
+  return request<UsernameChangeStatus>({
+    method: "PUT",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: "/security/username",
+    data: { username },
   });
 }

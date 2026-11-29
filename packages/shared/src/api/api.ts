@@ -146,5 +146,19 @@ setupInterceptors(client);
 
 export async function request<T>(config: AxiosRequestConfig): Promise<T> {
   const response = await client.request<T>(config);
+
+  // 开发代理失效时，接口路径会命中前端路由并返回 index.html；
+  // 显式报错，避免把 HTML 当成业务数据继续往下传。
+  const contentType = String(response.headers?.["content-type"] ?? "");
+  if (typeof response.data === "string" && contentType.includes("text/html")) {
+    throw new ApiError(
+      {
+        error: "client_error",
+        details: ["接口返回了 HTML 页面", "请检查接口代理或后端地址是否生效"],
+      },
+      response.status,
+    );
+  }
+
   return response.data;
 }

@@ -59,6 +59,27 @@ export interface Visibilities {
   real_name: Visibility;
   followers: Visibility;
   following: Visibility;
+  /** 在线状态可见性，默认 private。 */
+  presence: Visibility;
+}
+
+/** 用户资料中附带的在线状态摘要，对应后端 presencesvc.View。 */
+export interface ProfilePresence {
+  user_id: number;
+  online: boolean;
+  last_seen_at: DateString | null;
+  last_seen_app_id: number | null;
+}
+
+/** 用户资料中附带的置顶统计项，只含展示所需字段。 */
+export interface ProfilePinnedStat {
+  name: string;
+  value: number;
+  pin_position: number;
+  app: {
+    id: number;
+    namespace: string;
+  };
 }
 
 /** 后端 filterProfiles 过滤后的用户资料；无权限/不可见字段不会出现在响应里。 */
@@ -75,6 +96,28 @@ export interface UserProfile {
   bio?: string;
   visibilities?: Visibilities;
   password_reset_required?: boolean;
+  /** 仅对通过可见性检查的未注销用户返回；读取失败时后端省略该字段。 */
+  presence?: ProfilePresence;
+  /** 调用方可见的置顶统计项；无 stats 读取权限时省略。 */
+  stats?: ProfilePinnedStat[];
+  /** 总经验；无经验读取权限时省略。 */
+  experience?: number;
+  /** 由总经验换算的等级（1–20）；无经验读取权限时省略。 */
+  level?: number;
+}
+
+/** 一个曾用用户名及其停用时间。 */
+export interface UsernameHistoryEntry {
+  username: string;
+  changed_at: DateString;
+}
+
+/** 曾用用户名列表；id 省略时为当前用户。 */
+export interface UsernameHistoryResponse {
+  user_id: number;
+  current_username: string;
+  count: number;
+  data: UsernameHistoryEntry[];
 }
 
 export type Relationship = "none" | "followed" | "following" | "friends";

@@ -9,6 +9,12 @@ import type {
 
 import { request } from "../api.ts";
 import { API_STUDENT_ID, API_STUDENT_ID_INTERNAL } from "../types.ts";
+import {
+  shouldFallbackToUpload,
+  maxImageUploadBytes,
+  reusableImageTypes,
+  sha512Hex,
+} from "../upload.ts";
 
 // ---------------------------------------------------------------------------
 // 搜索与详情
@@ -67,6 +73,8 @@ export interface UpdateAppRequest {
   client_type?: AppClientType;
   redirect_uris?: string[];
   requested_perms?: string[];
+  /** 仅管理员可修改：是否允许该应用增加用户经验。 */
+  experience_enabled?: boolean;
 }
 
 export function updateApp(appID: number, body: UpdateAppRequest): Promise<AppInfo> {
@@ -103,6 +111,15 @@ export function rotateAppSecret(appID: number): Promise<{ client_secret: string 
   });
 }
 
+/** 删除客户端密钥：之后该应用只能作为公开客户端使用。 */
+export async function deleteAppSecret(appID: number): Promise<void> {
+  await request({
+    method: "DELETE",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/app/${appID}/secret`,
+  });
+}
+
 // ---------------------------------------------------------------------------
 // 图标
 // ---------------------------------------------------------------------------
@@ -115,7 +132,27 @@ export function appIconURL(appID: number): string {
   return new URL(`app/${appID}/icon`, API_STUDENT_ID).toString();
 }
 
+/**
+ * 上传应用图标：先按 SHA-512 复用 filestore 中已有的内容（一次请求、不传文件），
+ * 服务端返回 upload_required 或类型与内容不一致时，再回退到 multipart 上传。
+ */
 export async function uploadAppIcon(appID: number, file: File): Promise<AppInfo> {
+  if (reusableImageTypes.has(file.type) && file.size <= maxImageUploadBytes) {
+    const sha512 = await sha512Hex(file);
+    if (sha512) {
+      try {
+        return await request<AppInfo>({
+          method: "PUT",
+          baseURL: API_STUDENT_ID_INTERNAL,
+          url: `/app/${appID}/icon`,
+          data: { sha512, content_type: file.type },
+        });
+      } catch (error) {
+        if (!shouldFallbackToUpload(error)) throw error;
+      }
+    }
+  }
+
   const form = new FormData();
   form.append("icon", file);
   return request<AppInfo>({

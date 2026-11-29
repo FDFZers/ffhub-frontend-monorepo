@@ -10,8 +10,20 @@ export interface OAuthPermissionInfo {
   reason?: string;
 }
 
+/** 授权确认页可附加的授权项：应用是否有能力、用户是否全局允许、当前是否勾选。 */
+export interface ConsentOptions {
+  /** 应用是否具备发送通知的能力（取决于客户端类型与密钥）。 */
+  notifications_available: boolean;
+  allow_notifications: boolean;
+  /** 用户在账号安全中是否允许第三方应用发送通知。 */
+  user_notifications_enabled: boolean;
+  /** 应用是否有可写入的统计项。 */
+  stats_available: boolean;
+  allow_stats: boolean;
+}
+
 /** GET /api/v1/oauth/authorize 的确认页数据。 */
-export interface AuthorizationPreview {
+export interface AuthorizationPreview extends ConsentOptions {
   request_id: string;
   expires_in: number;
   app: AppInfo;
@@ -27,7 +39,7 @@ export interface AuthorizationDecisionResponse {
 
 export type DeviceAuthStatus = "pending" | "approved" | "denied";
 
-export interface DeviceAuthorizationPreview {
+export interface DeviceAuthorizationPreview extends ConsentOptions {
   app: AppInfo;
   user_code: string;
   permissions: OAuthPermissionInfo[];

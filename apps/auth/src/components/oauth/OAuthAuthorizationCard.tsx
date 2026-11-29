@@ -11,6 +11,8 @@ import PermissionChecklist from "./PermissionChecklist.tsx";
 interface OAuthAuthorizationCardProps {
   app?: AppInfo;
   permissions?: OAuthPermissionInfo[];
+  /** 权限清单之后的附加授权项（通知、统计等）。 */
+  extra?: ReactNode;
   loading?: boolean;
   loadingText?: string;
   error?: string | null;
@@ -22,6 +24,7 @@ interface OAuthAuthorizationCardProps {
 export default function OAuthAuthorizationCard({
   app,
   permissions = [],
+  extra,
   loading = false,
   loadingText = "正在加载授权请求…",
   error = null,
@@ -71,6 +74,7 @@ export default function OAuthAuthorizationCard({
 
       <Card.Content className="flex w-lg max-w-full flex-col gap-4">
         <PermissionChecklist permissions={permissions} />
+        {extra}
       </Card.Content>
 
       {footer ? <Card.Footer className="mt-4 flex gap-2">{footer}</Card.Footer> : null}

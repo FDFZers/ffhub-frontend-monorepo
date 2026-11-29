@@ -17,6 +17,8 @@ export interface AppInfo {
   requested_perms: string[];
   status: AppStatus;
   has_secret: boolean;
+  /** 管理员是否允许该应用增加用户经验。 */
+  experience_enabled: boolean;
   created_at: DateString;
   updated_at: DateString;
 }

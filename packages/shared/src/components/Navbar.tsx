@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Avatar, Button, Dropdown, Label } from "@heroui/react";
 import clsx from "clsx";
 import {
@@ -33,6 +35,8 @@ export interface NavbarProps {
   onOpenAuthorizations?: () => void;
   /** 打开「设置」弹窗。 */
   onOpenSettings?: () => void;
+  /** 账户菜单左侧的额外入口，例如通知中心；为空时不渲染。 */
+  extraActions?: ReactNode;
 }
 
 function displayName(profile: UserProfile | null | undefined): string {
@@ -51,6 +55,7 @@ function Navbar({
   onOpenAccount,
   onOpenAuthorizations,
   onOpenSettings,
+  extraActions,
 }: NavbarProps) {
   const [isFloating, setIsFloating] = useState(false);
   const navigate = useNavigate();
@@ -125,6 +130,7 @@ function Navbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
+        {extraActions}
         <Dropdown>
           <Dropdown.Trigger
             aria-label="账户菜单"

@@ -4,6 +4,7 @@ import type {
   RelationListResponse,
   School,
   UserBanStatus,
+  UsernameHistoryResponse,
   UserProfile,
   UserType,
   Visibilities,
@@ -11,6 +12,12 @@ import type {
 
 import { request } from "../api.ts";
 import { API_STUDENT_ID, API_STUDENT_ID_INTERNAL } from "../types.ts";
+import {
+  shouldFallbackToUpload,
+  maxImageUploadBytes,
+  reusableImageTypes,
+  sha512Hex,
+} from "../upload.ts";
 
 // ---------------------------------------------------------------------------
 // 资料
@@ -24,10 +31,11 @@ export function getMyProfile(): Promise<UserProfile> {
   });
 }
 
+/** 查询其他用户资料；v1 只保留自己的资料，指定用户走 internal。 */
 export function getUserProfileByID(id: number): Promise<UserProfile> {
   return request<UserProfile>({
     method: "GET",
-    baseURL: API_STUDENT_ID,
+    baseURL: API_STUDENT_ID_INTERNAL,
     url: `/user/profile/id/${id}`,
   });
 }
@@ -35,8 +43,17 @@ export function getUserProfileByID(id: number): Promise<UserProfile> {
 export function getUserProfileByUsername(username: string): Promise<UserProfile> {
   return request<UserProfile>({
     method: "GET",
-    baseURL: API_STUDENT_ID,
+    baseURL: API_STUDENT_ID_INTERNAL,
     url: `/user/profile/username/${encodeURIComponent(username)}`,
+  });
+}
+
+/** 曾用用户名列表；id 省略时查询自己。 */
+export function getUsernameHistory(id?: number): Promise<UsernameHistoryResponse> {
+  return request<UsernameHistoryResponse>({
+    method: "GET",
+    baseURL: id === undefined ? API_STUDENT_ID : API_STUDENT_ID_INTERNAL,
+    url: id === undefined ? "/user/username/history" : `/user/username/history/${id}`,
   });
 }
 
@@ -63,13 +80,14 @@ export function updateMyProfile(body: UpdateMyProfileRequest): Promise<UserProfi
   });
 }
 
+/** 管理员修改指定用户资料；v1 只支持修改自己。 */
 export function updateUserProfile(
   id: number,
   body: UpdateUserProfileRequest,
 ): Promise<UserProfile> {
   return request<UserProfile>({
     method: "PATCH",
-    baseURL: API_STUDENT_ID,
+    baseURL: API_STUDENT_ID_INTERNAL,
     url: `/user/profile/id/${id}`,
     data: body,
   });
@@ -85,21 +103,46 @@ function profileImagePath(kind: ProfileImageKind, userID?: number): string {
   return userID === undefined ? `/user/${kind}` : `/user/${kind}/${userID}`;
 }
 
-/** 供 <img> 使用的资料图片地址；接口需要登录，浏览器会携带 access_token Cookie。 */
+/**
+ * 供 <img> 使用的资料图片地址；接口需要登录，浏览器会携带 access_token Cookie。
+ * 指定用户时走 internal（v1 只保留自己的 /user/{avatar|banner}）。
+ */
 export function profileImageURL(kind: ProfileImageKind, userID?: number): string {
-  return new URL(profileImagePath(kind, userID).replace(/^\//, ""), API_STUDENT_ID).toString();
+  const base = userID === undefined ? API_STUDENT_ID : API_STUDENT_ID_INTERNAL;
+  return new URL(profileImagePath(kind, userID).replace(/^\//, ""), base).toString();
 }
 
+/**
+ * 上传资料图片：先按 SHA-512 复用 filestore 中已有的内容（一次请求、不传文件），
+ * 服务端返回 upload_required 或类型与内容不一致时，再回退到 multipart 上传。
+ */
 export async function uploadProfileImage(
   kind: ProfileImageKind,
   file: File,
   userID?: number,
 ): Promise<void> {
+  if (reusableImageTypes.has(file.type) && file.size <= maxImageUploadBytes) {
+    const sha512 = await sha512Hex(file);
+    if (sha512) {
+      try {
+        await request({
+          method: "PUT",
+          baseURL: userID === undefined ? API_STUDENT_ID : API_STUDENT_ID_INTERNAL,
+          url: profileImagePath(kind, userID),
+          data: { sha512, content_type: file.type },
+        });
+        return;
+      } catch (error) {
+        if (!shouldFallbackToUpload(error)) throw error;
+      }
+    }
+  }
+
   const form = new FormData();
   form.append(kind, file);
   await request({
     method: "PUT",
-    baseURL: API_STUDENT_ID,
+    baseURL: userID === undefined ? API_STUDENT_ID : API_STUDENT_ID_INTERNAL,
     url: profileImagePath(kind, userID),
     data: form,
     timeout: 60_000,
@@ -109,7 +152,7 @@ export async function uploadProfileImage(
 export async function deleteProfileImage(kind: ProfileImageKind, userID?: number): Promise<void> {
   await request({
     method: "DELETE",
-    baseURL: API_STUDENT_ID,
+    baseURL: userID === undefined ? API_STUDENT_ID : API_STUDENT_ID_INTERNAL,
     url: profileImagePath(kind, userID),
   });
 }
@@ -142,12 +185,32 @@ export function unfollowUser(userID: number): Promise<RelationshipResponse> {
   });
 }
 
+/** 管理员代指定用户关注/取关他人；需要 users.relation.write 类的管理权限。 */
+export function followUserAs(userID: number, targetUserID: number): Promise<RelationshipResponse> {
+  return request<RelationshipResponse>({
+    method: "POST",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/user/relation/follow/${userID}/${targetUserID}`,
+  });
+}
+
+export function unfollowUserAs(
+  userID: number,
+  targetUserID: number,
+): Promise<RelationshipResponse> {
+  return request<RelationshipResponse>({
+    method: "DELETE",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/user/relation/follow/${userID}/${targetUserID}`,
+  });
+}
+
 export type RelationKind = "following" | "followers" | "friends";
 
 export function getRelationCount(kind: RelationKind, userID?: number): Promise<{ count: number }> {
   return request<{ count: number }>({
     method: "GET",
-    baseURL: API_STUDENT_ID,
+    baseURL: userID === undefined ? API_STUDENT_ID : API_STUDENT_ID_INTERNAL,
     url:
       userID === undefined
         ? `/user/relation/count/${kind}`
@@ -162,7 +225,7 @@ export function getRelationList(
   const { userID, limit = 20, offset = 0 } = options;
   return request<RelationListResponse>({
     method: "GET",
-    baseURL: API_STUDENT_ID,
+    baseURL: userID === undefined ? API_STUDENT_ID : API_STUDENT_ID_INTERNAL,
     url:
       userID === undefined
         ? `/user/relation/list/${kind}`
@@ -178,7 +241,7 @@ export function getRelationList(
 export function getUserSearchInfo(): Promise<SearchInfo> {
   return request<SearchInfo>({
     method: "GET",
-    baseURL: API_STUDENT_ID,
+    baseURL: API_STUDENT_ID_INTERNAL,
     url: "/user/search/info",
   });
 }
@@ -186,7 +249,7 @@ export function getUserSearchInfo(): Promise<SearchInfo> {
 export function searchUsers(body: SearchRequest): Promise<SearchResponse<UserProfile>> {
   return request<SearchResponse<UserProfile>>({
     method: "POST",
-    baseURL: API_STUDENT_ID,
+    baseURL: API_STUDENT_ID_INTERNAL,
     url: "/user/search/query",
     data: body,
   });
@@ -244,6 +307,15 @@ export function resetUserPassword(
 // ---------------------------------------------------------------------------
 // 封禁 / 删除（管理员）
 // ---------------------------------------------------------------------------
+
+/** 查询自己的封禁状态；登录流程已处理封禁，这里供页面展示。 */
+export function getMyBan(): Promise<UserBanStatus> {
+  return request<UserBanStatus>({
+    method: "GET",
+    baseURL: API_STUDENT_ID,
+    url: "/user/ban",
+  });
+}
 
 export function getUserBan(userID: number): Promise<UserBanStatus> {
   return request<UserBanStatus>({

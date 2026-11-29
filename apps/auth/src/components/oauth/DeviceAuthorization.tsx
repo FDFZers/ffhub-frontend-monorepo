@@ -5,6 +5,7 @@ import { decideDevice, getDevicePreview } from "@repo/shared/api/oauth/api.ts";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
+import ConsentOptions from "./ConsentOptions.tsx";
 import OAuthAuthorizationCard from "./OAuthAuthorizationCard.tsx";
 import OAuthDecisionButtons, { type OAuthDecisionAction } from "./OAuthDecisionButtons.tsx";
 import OAuthResultCard from "./OAuthResultCard.tsx";
@@ -23,6 +24,8 @@ export default function DeviceAuthorization({ userCode }: DeviceAuthorizationPro
   const [loadError, setLoadError] = useState<string | null>(null);
   const [decision, setDecision] = useState<Decision>(null);
   const [action, setAction] = useState<OAuthDecisionAction>(null);
+  const [allowNotifications, setAllowNotifications] = useState(false);
+  const [allowStats, setAllowStats] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -33,7 +36,10 @@ export default function DeviceAuthorization({ userCode }: DeviceAuthorizationPro
 
     getDevicePreview(userCode)
       .then((data) => {
-        if (!cancelled) setPreview(data);
+        if (cancelled) return;
+        setPreview(data);
+        setAllowNotifications(data.notifications_available && data.allow_notifications);
+        setAllowStats(data.stats_available && data.allow_stats);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -66,7 +72,12 @@ export default function DeviceAuthorization({ userCode }: DeviceAuthorizationPro
       setAction(approve ? "approve" : "deny");
 
       try {
-        await decideDevice({ user_code: preview.user_code, approve });
+        await decideDevice({
+          user_code: preview.user_code,
+          approve,
+          allow_notifications: preview.notifications_available && allowNotifications,
+          allow_stats: preview.stats_available && allowStats,
+        });
         setDecision(approve ? "approved" : "denied");
       } catch (error: unknown) {
         console.error("[FFHub Auth] 设备授权操作失败", error);
@@ -77,7 +88,7 @@ export default function DeviceAuthorization({ userCode }: DeviceAuthorizationPro
         setAction(null);
       }
     },
-    [action, preview],
+    [action, preview, allowNotifications, allowStats],
   );
 
   const status = decision ?? preview?.status ?? null;
@@ -90,6 +101,20 @@ export default function DeviceAuthorization({ userCode }: DeviceAuthorizationPro
     <OAuthAuthorizationCard
       app={preview?.app}
       error={loadError}
+      extra={
+        preview ? (
+          <ConsentOptions
+            allowNotifications={allowNotifications}
+            allowStats={allowStats}
+            disabled={action !== null}
+            notificationsAvailable={preview.notifications_available}
+            onAllowNotificationsChange={setAllowNotifications}
+            onAllowStatsChange={setAllowStats}
+            statsAvailable={preview.stats_available}
+            userNotificationsEnabled={preview.user_notifications_enabled}
+          />
+        ) : null
+      }
       footer={
         preview ? (
           <OAuthDecisionButtons
