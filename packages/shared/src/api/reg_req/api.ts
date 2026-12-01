@@ -1,5 +1,5 @@
 import type { DateString } from "../../utils/types.ts";
-import type { SearchInfo, SearchRequest, SearchResponse } from "../search/types.ts";
+import type { SearchInfo, SearchRequest, SearchResponse } from "../search.ts";
 import type { RegisterRequest, RegisterRequestStatus } from "./types.ts";
 
 import { request } from "../api.ts";

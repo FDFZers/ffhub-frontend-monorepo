@@ -1,57 +1,117 @@
 import { create } from "zustand";
 
-import type { RegisteredTokenClaims } from "../api/auth/types.ts";
-import type { TokenVerifyError } from "../api/token.ts";
+import type { RegisteredTokenClaims, BannedResponse } from "../api/auth/types.ts";
 import type { User } from "../api/user/types.ts";
 
-import { isTokenVerifyError, verifyAccessToken } from "../api/token.ts";
+import { getClaims } from "../api/auth/api.ts";
+import { ApiError } from "../api/types.ts";
+
+/**
+ * 登录状态机：
+ * - loading：正在恢复会话（启动或手动重试）
+ * - authenticated：有有效声明，可以进入应用
+ * - guest：确认没有有效会话（只有 401 才会进入）
+ * - banned：账号被封禁，展示封禁信息
+ * - unavailable：账号服务不可用（网络 / 5xx / 非 JSON），展示故障页而不是跳登录页
+ */
+export type AuthStatus = "loading" | "authenticated" | "guest" | "banned" | "unavailable";
 
 interface UserState {
-  user: User | null;
+  status: AuthStatus;
   claims: RegisteredTokenClaims | null;
-  initialized: boolean;
-  /** 令牌校验遇到基础设施故障时的错误；非空时不能当作「未登录」处理。 */
-  authError: TokenVerifyError | null;
+  user: User | null;
+  ban: BannedResponse | null;
+  error: string | null;
 
+  restore: () => Promise<void>;
   syncClaims: () => Promise<RegisteredTokenClaims | null>;
   setUser: (user: User | null) => void;
-  setInitialized: (v: boolean) => void;
-  setAuthError: (error: TokenVerifyError | null) => void;
-  clear: () => void;
+  markAuthenticated: (claims: RegisteredTokenClaims) => void;
+  markGuest: () => void;
+  markBanned: (ban: BannedResponse) => void;
+  markUnavailable: (error: unknown) => void;
+  signOut: () => void;
 }
 
-export const useUserStore = create<UserState>()((set) => ({
-  user: null,
+/** 401 说明没有有效会话（会话不存在或已过期），不算服务故障。 */
+function isUnauthorized(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
+
+function describeError(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return "账号服务暂时不可用";
+}
+
+export const useUserStore = create<UserState>()((set, get) => ({
+  status: "loading",
   claims: null,
-  initialized: false,
-  authError: null,
+  user: null,
+  ban: null,
+  error: null,
+
+  restore: async () => {
+    set({ status: "loading", error: null });
+
+    try {
+      // 401 会由 axios 拦截器用 session_token 刷新后重试；刷新失败时抛出刷新接口的错误。
+      const claims = await getClaims();
+      set({ claims, status: "authenticated", error: null });
+    } catch (error) {
+      // 拦截器刷新时发现封禁，已经同步标记过状态，这里不再覆盖。
+      if (get().status === "banned") return;
+
+      if (isUnauthorized(error)) {
+        set({ claims: null, user: null, status: "guest", error: null });
+        return;
+      }
+
+      set({ status: "unavailable", error: describeError(error) });
+    }
+  },
 
   syncClaims: async () => {
     try {
-      const claims = (await verifyAccessToken()) ?? null;
-      set({ claims, authError: null });
+      const claims = await getClaims();
+      set({ claims, status: "authenticated", error: null });
       return claims;
     } catch (error) {
-      if (isTokenVerifyError(error)) {
-        // 接口不可用时保留仍未过期的旧 claims（刷新失败不影响已登录页面），
-        // 同时记录错误交给守卫：启动阶段没有旧 claims 时渲染故障页而不是跳转登录。
-        set((state) => ({
-          claims: state.claims && selectIsLoggedIn(state) ? state.claims : null,
-          authError: error,
-        }));
+      if (isUnauthorized(error)) {
+        set({ claims: null, user: null, status: "guest", error: null });
         return null;
       }
+      // 其他错误交给调用方处理，不在这里把整页降级成故障页。
       throw error;
     }
   },
+
   setUser: (user) => set({ user }),
-  setInitialized: (initialized) => set({ initialized }),
-  setAuthError: (authError) => set({ authError }),
-  clear: () => set({ user: null, claims: null, authError: null }),
+
+  markAuthenticated: (claims) => set({ claims, status: "authenticated", error: null }),
+
+  markGuest: () => set({ status: "guest", claims: null, user: null, ban: null, error: null }),
+
+  markBanned: (ban) => set({ status: "banned", claims: null, user: null, ban, error: null }),
+
+  markUnavailable: (error) => set({ status: "unavailable", error: describeError(error) }),
+
+  signOut: () => set({ status: "guest", claims: null, user: null, ban: null, error: null }),
 }));
 
+let restorePromise: Promise<void> | null = null;
+
+/** 启动或故障页重试时恢复会话；同一时刻只跑一次，避免并发请求。 */
+export function restoreSession(): Promise<void> {
+  restorePromise ??= useUserStore
+    .getState()
+    .restore()
+    .finally(() => {
+      restorePromise = null;
+    });
+  return restorePromise;
+}
+
 export const selectPermissions = (s: UserState) => s.claims?.permissions ?? [];
-export const selectIsLoggedIn = (s: UserState) =>
-  !!s.claims?.exp && s.claims.exp * 1000 > Date.now();
+export const selectIsAuthenticated = (s: UserState) => s.status === "authenticated";
 export const selectUserId = (s: UserState) => s.claims?.user_id ?? null;
 export const selectIsTemporary = (s: UserState) => s.claims?.is_temporary ?? false;

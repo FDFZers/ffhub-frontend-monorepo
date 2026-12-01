@@ -131,6 +131,28 @@ export interface RelationListResponse {
   data: UserProfile[];
 }
 
+/** 用户为他人设置的备注名称，仅设置者本人可见；同一对用户只保留一条。 */
+export interface UserRemark {
+  owner_user_id: number;
+  target_user_id: number;
+  remark: string;
+  created_at: DateString;
+  updated_at: DateString;
+}
+
+export interface UserRemarkListResponse {
+  count: number;
+  data: UserRemark[];
+}
+
+/** 查询单个备注的结果；未设置时 remark 为 null。 */
+export interface UserRemarkResponse {
+  target_user_id: number;
+  remark: string | null;
+  created_at?: DateString;
+  updated_at?: DateString;
+}
+
 export interface UserBanStatus {
   banned: boolean;
   reason?: string;

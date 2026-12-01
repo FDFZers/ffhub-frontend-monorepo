@@ -2,7 +2,8 @@ import type { AppInfo } from "@repo/shared/api/apps/types.ts";
 import type { OAuthPermissionInfo } from "@repo/shared/api/oauth/types.ts";
 import type { ReactNode } from "react";
 
-import { Button, Card, Spinner, Typography } from "@heroui/react";
+import { Button, Card, Spinner } from "@heroui/react";
+import StatusCard from "@repo/shared/components/StatusCard.tsx";
 import { LucideCircleExclamationPoint } from "lucide-react";
 
 import AppSummary from "./AppSummary.tsx";
@@ -38,7 +39,7 @@ export default function OAuthAuthorizationCard({
           <Card.Title>应用授权</Card.Title>
           <Card.Description>{loadingText}</Card.Description>
         </Card.Header>
-        <Card.Content className="flex w-full items-center justify-center py-12">
+        <Card.Content className="flex w-sm items-center justify-center pt-2 pb-14">
           <Spinner size="lg" />
         </Card.Content>
       </>
@@ -47,18 +48,17 @@ export default function OAuthAuthorizationCard({
 
   if (error || !app) {
     return (
-      <Card.Content className="flex w-md max-w-full flex-col items-center gap-4">
-        <LucideCircleExclamationPoint className="text-danger mt-4 size-24" />
-        <div className="flex flex-col items-center justify-center gap-2">
-          <Typography type="h3">授权请求获取失败</Typography>
-          <Typography type="body-sm" color="muted" className="text-center">
-            {error ?? "请返回应用重新发起授权"}
-          </Typography>
-        </div>
-        <Button fullWidth variant="primary" onPress={onBack}>
-          返回
-        </Button>
-      </Card.Content>
+      <StatusCard
+        description={error ?? "请返回应用重新发起授权"}
+        footer={
+          <Button className="w-sm" variant="primary" onPress={onBack}>
+            返回
+          </Button>
+        }
+        icon={LucideCircleExclamationPoint}
+        title="授权请求获取失败"
+        tone="danger"
+      />
     );
   }
 

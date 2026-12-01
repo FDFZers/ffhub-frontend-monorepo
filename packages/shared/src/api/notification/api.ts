@@ -1,4 +1,4 @@
-import type { SearchInfo, SearchRequest, SearchResponse } from "../search/types.ts";
+import type { SearchInfo, SearchRequest, SearchResponse } from "../search.ts";
 import type {
   AdminNotification,
   InstantNotificationListResponse,

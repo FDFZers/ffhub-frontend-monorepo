@@ -5,7 +5,9 @@ import type {
   StatDefinitionListResponse,
   StatVisibilityInfo,
   StatVisibilitySetting,
+  StatValuesResponse,
   UpdateStatDefinitionRequest,
+  UserStatValuesResponse,
   UserStatsResponse,
 } from "./types.ts";
 
@@ -204,5 +206,55 @@ export function reorderAppStatDefinitions(
     baseURL: API_STUDENT_ID_INTERNAL,
     url: `${appStatsBase(appID)}/order`,
     data: { definition_ids: definitionIDs },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 管理端：原始统计值（需要 users.stats.read）
+// ---------------------------------------------------------------------------
+
+export interface StatValuesQuery {
+  appID?: number;
+  definitionID?: number;
+  /** 仅跨用户查询支持。 */
+  userID?: number;
+  /** 按用户名/昵称/学号等搜索关键词，仅跨用户查询支持。 */
+  query?: string;
+  limit?: number;
+  offset?: number;
+}
+
+function statValueParams(filters: StatValuesQuery): Record<string, unknown> {
+  const { appID, definitionID, userID, query, limit = 20, offset = 0 } = filters;
+  return {
+    app_id: appID,
+    definition_id: definitionID,
+    user_id: userID,
+    query: query?.trim() ? query.trim() : undefined,
+    limit,
+    offset,
+  };
+}
+
+/** 跨用户查看原始统计值，可按应用、统计项、用户与关键词筛选。 */
+export function listStatValues(filters: StatValuesQuery = {}): Promise<StatValuesResponse> {
+  return request<StatValuesResponse>({
+    method: "GET",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: "/stats/values",
+    params: statValueParams(filters),
+  });
+}
+
+/** 查看指定用户的原始统计值，可按应用与统计项筛选。 */
+export function getUserStatValues(
+  userID: number,
+  filters: Omit<StatValuesQuery, "userID" | "query"> = {},
+): Promise<UserStatValuesResponse> {
+  return request<UserStatValuesResponse>({
+    method: "GET",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/stats/values/${userID}`,
+    params: statValueParams(filters),
   });
 }

@@ -1,5 +1,7 @@
 import type { JWTPayload } from "jose";
 
+import type { DateString } from "../../utils/types.ts";
+
 export type TwoFactorMethod = "totp" | "email" | "qq";
 export type PasswordResetMethod = "email" | "qq";
 export type TokenType = "user" | "stepup" | "oauth";
@@ -20,3 +22,10 @@ export interface TokenClaims {
 }
 
 export interface RegisteredTokenClaims extends TokenClaims, JWTPayload {}
+
+export interface BannedResponse {
+  banned: true;
+  reason: string;
+  /** 解封时间；永久封禁时为 null。 */
+  end_time: DateString | null;
+}

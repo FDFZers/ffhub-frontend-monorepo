@@ -1,4 +1,9 @@
-import type { ExperienceLogsResponse, LevelInfo, LevelsResponse } from "./types.ts";
+import type {
+  ExperienceLogsResponse,
+  ExperienceSetResult,
+  LevelInfo,
+  LevelsResponse,
+} from "./types.ts";
 
 import { request } from "../api.ts";
 import { API_STUDENT_ID, API_STUDENT_ID_INTERNAL } from "../types.ts";
@@ -48,5 +53,22 @@ export function getExperienceLogs(
     baseURL: API_STUDENT_ID_INTERNAL,
     url: userID === undefined ? "/experience/logs" : `/experience/logs/${userID}`,
     params: { limit, offset },
+  });
+}
+
+/**
+ * 管理员把指定用户的总经验设置为 experience，并记录变动原因。
+ * 需要 users.experience.write；经验未变化时不写记录、不发通知，delta 为 0。
+ */
+export function setUserExperience(
+  userID: number,
+  experience: number,
+  reason: string,
+): Promise<ExperienceSetResult> {
+  return request<ExperienceSetResult>({
+    method: "PUT",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/experience/${userID}`,
+    data: { experience, reason },
   });
 }

@@ -137,3 +137,45 @@ export interface UpdateStatDefinitionRequest {
   allow_pin?: boolean;
   status?: StatStatus;
 }
+
+// ---------------------------------------------------------------------------
+// 管理端：原始统计值
+// ---------------------------------------------------------------------------
+
+/** 原始值所属用户的摘要。 */
+export interface StatValueUser {
+  id: number;
+  username: string;
+  nickname: string;
+}
+
+/** 管理侧查看原始统计值的一行，对应后端 stats.ValueRow。 */
+export interface StatValueRow {
+  definition_id: number;
+  key: string;
+  name: string;
+  unit: string;
+  value_type: StatValueType;
+  decimals: number;
+  status: StatStatus;
+
+  value: number;
+  /** 最近一次写入的应用；系统写入时为 null。 */
+  updated_by_app_id: number | null;
+  updated_at: DateString;
+
+  app: StatApp;
+  /** 按用户查询时返回。 */
+  user?: StatValueUser;
+}
+
+/** GET /stats/values 的响应（跨用户）。 */
+export interface StatValuesResponse {
+  count: number;
+  values: StatValueRow[];
+}
+
+/** GET /stats/values/:userID 的响应（指定用户）。 */
+export interface UserStatValuesResponse extends StatValuesResponse {
+  user_id: number;
+}

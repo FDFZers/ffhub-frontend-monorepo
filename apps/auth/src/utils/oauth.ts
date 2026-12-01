@@ -1,3 +1,12 @@
+import type { OAuthPermissionInfo } from "@repo/shared/api/oauth/types.ts";
+
+/** 权限列表中是否包含读取真实姓名（自己或他人）的能力。 */
+export function hasRealNamePermission(permissions: OAuthPermissionInfo[]): boolean {
+  return permissions.some(
+    (permission) => permission.granted && permission.permission.includes("profile.read.real_name"),
+  );
+}
+
 export interface OAuthRequestParams {
   userCode: string;
   clientID: string;

@@ -18,7 +18,6 @@ export function getVersion(): Promise<VersionResponse> {
 
 export interface IPInfoResponse {
   ip: string;
-  /** 后端配置的校园网展示文本；null 表示不在校园网。 */
   type: string | null;
 }
 

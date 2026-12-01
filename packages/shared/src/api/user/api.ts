@@ -1,10 +1,13 @@
-import type { SearchInfo, SearchRequest, SearchResponse } from "../search/types.ts";
+import type { SearchInfo, SearchRequest, SearchResponse } from "../search.ts";
 import type {
   RelationshipResponse,
   RelationListResponse,
   School,
   UserBanStatus,
   UsernameHistoryResponse,
+  UserRemark,
+  UserRemarkListResponse,
+  UserRemarkResponse,
   UserProfile,
   UserType,
   Visibilities,
@@ -231,6 +234,86 @@ export function getRelationList(
         ? `/user/relation/list/${kind}`
         : `/user/relation/list/${kind}/${userID}`,
     params: { limit, offset },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 备注名称（自己为他人设置，仅自己可见）
+// ---------------------------------------------------------------------------
+
+/** 列出自己为他人设置的全部备注。 */
+export function listMyRemarks(): Promise<UserRemarkListResponse> {
+  return request<UserRemarkListResponse>({
+    method: "GET",
+    baseURL: API_STUDENT_ID,
+    url: "/user/remarks",
+  });
+}
+
+/** 查询自己对某个用户的备注；未设置时 remark 为 null。 */
+export function getMyRemark(targetUserID: number): Promise<UserRemarkResponse> {
+  return request<UserRemarkResponse>({
+    method: "GET",
+    baseURL: API_STUDENT_ID,
+    url: `/user/remarks/${targetUserID}`,
+  });
+}
+
+/** 设置或更新自己对某个用户的备注名称（1–32 个字符，不能给自己设置）。 */
+export function setMyRemark(targetUserID: number, remark: string): Promise<UserRemark> {
+  return request<UserRemark>({
+    method: "PUT",
+    baseURL: API_STUDENT_ID,
+    url: `/user/remarks/${targetUserID}`,
+    data: { remark },
+  });
+}
+
+/** 删除自己对某个用户的备注；未设置时同样成功。 */
+export async function deleteMyRemark(targetUserID: number): Promise<void> {
+  await request({
+    method: "DELETE",
+    baseURL: API_STUDENT_ID,
+    url: `/user/remarks/${targetUserID}`,
+  });
+}
+
+// 管理员接口：读取/管理任意用户为他人设置的备注（users.remark.read / users.remark.write）。
+
+export function listUserRemarks(userID: number): Promise<UserRemarkListResponse> {
+  return request<UserRemarkListResponse>({
+    method: "GET",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/user/remarks/${userID}`,
+  });
+}
+
+export function getUserRemark(userID: number, targetUserID: number): Promise<UserRemarkResponse> {
+  return request<UserRemarkResponse>({
+    method: "GET",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/user/remarks/${userID}/${targetUserID}`,
+  });
+}
+
+export function setUserRemark(
+  userID: number,
+  targetUserID: number,
+  remark: string,
+): Promise<UserRemark> {
+  return request<UserRemark>({
+    method: "PUT",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/user/remarks/${userID}/${targetUserID}`,
+    data: { remark },
+  });
+}
+
+export async function deleteUserRemark(userID: number, targetUserID: number): Promise<void> {
+  await request({
+    method: "DELETE",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: `/user/remarks/${userID}/${targetUserID}`,
   });
 }
 

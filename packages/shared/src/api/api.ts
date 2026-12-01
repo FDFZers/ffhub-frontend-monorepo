@@ -5,17 +5,20 @@ import type {
   InternalAxiosRequestConfig,
 } from "axios";
 
-import { toast } from "@heroui/react";
 import axios from "axios";
+import cookies from "js-cookie";
 
 import { useUserStore } from "../stores/user.ts";
-import { clearSessionHint, markSessionHint, readAccessToken } from "./token.ts";
-import { API_STUDENT_ID, API_STUDENT_ID_INTERNAL, ApiError, type ApiErrorInfo } from "./types.ts";
+import { refreshSession } from "./auth/api.ts";
+import { ACCESS_TOKEN_KEY, API_STUDENT_ID, ApiError, type ApiErrorInfo } from "./types.ts";
 
 declare module "axios" {
   export interface AxiosRequestConfig {
     withToken?: boolean;
-    logoutIfTokenExpired?: boolean;
+    /** 本次请求是否带上了访问令牌。 */
+    _hadToken?: boolean;
+    /** 没有访问令牌时也允许尝试刷新；仅会话恢复的 claims 请求需要。 */
+    refreshWithoutToken?: boolean;
     skipRefresh?: boolean;
     _retried?: boolean;
   }
@@ -35,6 +38,17 @@ function toApiError(error: AxiosError): ApiError {
   const status = error.response.status;
   const data = error.response.data;
 
+  const contentType = String(error.response.headers?.["content-type"] ?? "");
+  if (contentType.includes("text/html")) {
+    throw new ApiError(
+      {
+        error: "client_error",
+        details: ["接口返回了 HTML 页面"],
+      },
+      status,
+    );
+  }
+
   if (data && typeof data === "object" && "error" in data) {
     return new ApiError(data as ApiErrorInfo, status);
   }
@@ -48,35 +62,55 @@ function toApiError(error: AxiosError): ApiError {
   );
 }
 
-let refreshPromise: Promise<void> | null = null;
+/** 尝试刷新一次；封禁时标记状态并返回 banned。 */
+async function attemptRefresh(): Promise<"ok" | "banned"> {
+  const ban = await refreshSession();
+  if (ban.banned) {
+    useUserStore.getState().markBanned(ban);
+    return "banned";
+  }
+  return "ok";
+}
 
-function refreshAccessToken(logoutIfTokenExpired: boolean): Promise<void> {
+let refreshPromise: Promise<"ok" | "banned"> | null = null;
+
+/**
+ * 用 HttpOnly 的 session_token 换发新访问令牌，返回刷新结果：
+ * - ok：新令牌已写入 Cookie，后续请求会重试；
+ * - banned：账号被封禁，状态已标记，调用方按失败返回，由守卫切换到封禁页；
+ * - 抛错：session_missing / invalid_token 标记为未登录；其他错误不动状态，
+ *   交给调用方判定为「服务不可用」。
+ * invalid_token 还可能是另一个标签页刚轮换了会话令牌（Cookie 已更新），
+ * 会先用最新 Cookie 重试一次，避免多标签页同时刷新时被误判为未登录。
+ */
+function refreshAccessToken(): Promise<"ok" | "banned"> {
   if (refreshPromise) return refreshPromise;
 
-  refreshPromise = client
-    .post("/auth/refresh", null, {
-      baseURL: API_STUDENT_ID_INTERNAL,
-      withToken: false,
-      skipRefresh: true,
-    })
-    .then(async () => {
-      markSessionHint();
-      try {
-        await useUserStore.getState().syncClaims();
-      } catch (e) {
-        console.error("[FFHub API] 令牌校验失败", e);
-        toast.danger("令牌校验失败");
+  refreshPromise = (async () => {
+    try {
+      return await attemptRefresh();
+    } catch (error: any) {
+      // invalid_token 可能是另一个标签页刚轮换了会话令牌（Cookie 已更新），
+      // 用最新 Cookie 再试一次，避免多标签页同时刷新时被误判为未登录。
+      if (error.code === "invalid_token") {
+        try {
+          return await attemptRefresh();
+        } catch (retryError: any) {
+          if (retryError.code == "session_missing") {
+            useUserStore.getState().markGuest();
+          }
+          throw retryError;
+        }
       }
-    })
-    .catch((error: AxiosError) => {
-      // 刷新接口返回 401 说明会话已失效，清掉本地提示，避免下次启动再探测。
-      if (error.response?.status === 401) clearSessionHint();
-      if (logoutIfTokenExpired) useUserStore.getState().clear();
+
+      if (error.code === "session_missing") {
+        useUserStore.getState().markGuest();
+      }
       throw error;
-    })
-    .finally(() => {
-      refreshPromise = null;
-    });
+    }
+  })().finally(() => {
+    refreshPromise = null;
+  });
 
   return refreshPromise;
 }
@@ -87,12 +121,8 @@ function shouldAttemptRefresh(
 ): boolean {
   if (!config) return false;
   if (config._retried || config.skipRefresh) return false;
-  if (apiError.status !== 401) return false;
-  // invalid_token 也尝试刷新：令牌结构升级（如权限改存 ID）会让旧令牌解析失败，
-  // 此时用 session_token 换发新令牌即可恢复，无需用户重新登录。
-  if (apiError.code !== "token_expired" && apiError.code !== "invalid_token") return false;
-
-  return true;
+  if (!config._hadToken && !config.refreshWithoutToken) return false;
+  return ["token_expired", "invalid_token"].includes(apiError.code);
 }
 
 function setupInterceptors(client: AxiosInstance): void {
@@ -105,8 +135,9 @@ function setupInterceptors(client: AxiosInstance): void {
 
     const withToken = config.withToken ?? true;
     if (withToken) {
-      const token = readAccessToken();
+      const token = cookies.get(ACCESS_TOKEN_KEY);
       if (token) {
+        config._hadToken = true;
         if (config.headers instanceof axios.AxiosHeaders) {
           config.headers.set("Authorization", `Bearer ${token}`);
         } else if (config.headers) {
@@ -130,10 +161,14 @@ function setupInterceptors(client: AxiosInstance): void {
       }
 
       try {
-        console.log("[FFHub API] 令牌过期，刷新令牌中…");
-        await refreshAccessToken(config?.logoutIfTokenExpired === true);
-      } catch {
-        return Promise.reject(apiError);
+        const result = await refreshAccessToken();
+        if (result === "banned") {
+          // 状态已标记为封禁，原始请求按失败返回；页面由守卫切换到封禁页。
+          return Promise.reject(apiError);
+        }
+      } catch (refreshError) {
+        // 把刷新阶段的错误交给调用方
+        return Promise.reject(refreshError);
       }
 
       config!._retried = true;
@@ -145,20 +180,5 @@ function setupInterceptors(client: AxiosInstance): void {
 setupInterceptors(client);
 
 export async function request<T>(config: AxiosRequestConfig): Promise<T> {
-  const response = await client.request<T>(config);
-
-  // 开发代理失效时，接口路径会命中前端路由并返回 index.html；
-  // 显式报错，避免把 HTML 当成业务数据继续往下传。
-  const contentType = String(response.headers?.["content-type"] ?? "");
-  if (typeof response.data === "string" && contentType.includes("text/html")) {
-    throw new ApiError(
-      {
-        error: "client_error",
-        details: ["接口返回了 HTML 页面", "请检查接口代理或后端地址是否生效"],
-      },
-      response.status,
-    );
-  }
-
-  return response.data;
+  return (await client.request<T>(config)).data;
 }

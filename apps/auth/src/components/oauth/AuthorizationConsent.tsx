@@ -6,9 +6,11 @@ import { useCallback, useEffect, useState } from "react";
 
 import type { OAuthRequestParams } from "../../utils/oauth.ts";
 
+import { hasRealNamePermission } from "../../utils/oauth.ts";
 import ConsentOptions from "./ConsentOptions.tsx";
 import OAuthAuthorizationCard from "./OAuthAuthorizationCard.tsx";
 import OAuthDecisionButtons, { type OAuthDecisionAction } from "./OAuthDecisionButtons.tsx";
+import RealNameConfirmDialog from "./RealNameConfirmDialog.tsx";
 
 interface AuthorizationConsentProps {
   request: OAuthRequestParams;
@@ -21,6 +23,7 @@ export default function AuthorizationConsent({ request }: AuthorizationConsentPr
   const [action, setAction] = useState<OAuthDecisionAction>(null);
   const [allowNotifications, setAllowNotifications] = useState(false);
   const [allowStats, setAllowStats] = useState(false);
+  const [confirmRealName, setConfirmRealName] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -95,36 +98,60 @@ export default function AuthorizationConsent({ request }: AuthorizationConsentPr
     [action, preview, allowNotifications, allowStats],
   );
 
+  const needsRealNameConfirm = preview !== null && hasRealNamePermission(preview.permissions);
+
+  const handleApprove = useCallback(() => {
+    if (needsRealNameConfirm) {
+      setConfirmRealName(true);
+      return;
+    }
+    void decide(true);
+  }, [decide, needsRealNameConfirm]);
+
   return (
-    <OAuthAuthorizationCard
-      app={preview?.app}
-      error={loadError}
-      extra={
-        preview ? (
-          <ConsentOptions
-            allowNotifications={allowNotifications}
-            allowStats={allowStats}
-            disabled={action !== null}
-            notificationsAvailable={preview.notifications_available}
-            onAllowNotificationsChange={setAllowNotifications}
-            onAllowStatsChange={setAllowStats}
-            statsAvailable={preview.stats_available}
-            userNotificationsEnabled={preview.user_notifications_enabled}
-          />
-        ) : null
-      }
-      footer={
-        preview ? (
-          <OAuthDecisionButtons
-            action={action}
-            onApprove={() => void decide(true)}
-            onDeny={() => void decide(false)}
-          />
-        ) : null
-      }
-      loading={loading}
-      onBack={handleBack}
-      permissions={preview?.permissions}
-    />
+    <>
+      <OAuthAuthorizationCard
+        app={preview?.app}
+        error={loadError}
+        extra={
+          preview ? (
+            <ConsentOptions
+              allowNotifications={allowNotifications}
+              allowStats={allowStats}
+              disabled={action !== null}
+              experienceAvailable={preview.experience_available}
+              notificationsAvailable={preview.notifications_available}
+              onAllowNotificationsChange={setAllowNotifications}
+              onAllowStatsChange={setAllowStats}
+              statsAvailable={preview.stats_available}
+              userNotificationsEnabled={preview.user_notifications_enabled}
+            />
+          ) : null
+        }
+        footer={
+          preview ? (
+            <OAuthDecisionButtons
+              action={action}
+              onApprove={handleApprove}
+              onDeny={() => void decide(false)}
+            />
+          ) : null
+        }
+        loading={loading}
+        onBack={handleBack}
+        permissions={preview?.permissions}
+      />
+
+      <RealNameConfirmDialog
+        appName={preview?.app.name}
+        isOpen={confirmRealName}
+        loading={action !== null}
+        onConfirm={() => {
+          setConfirmRealName(false);
+          void decide(true);
+        }}
+        onOpenChange={setConfirmRealName}
+      />
+    </>
   );
 }

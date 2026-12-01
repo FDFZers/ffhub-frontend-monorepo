@@ -5,10 +5,12 @@ import { decideDevice, getDevicePreview } from "@repo/shared/api/oauth/api.ts";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
+import { hasRealNamePermission } from "../../utils/oauth.ts";
 import ConsentOptions from "./ConsentOptions.tsx";
 import OAuthAuthorizationCard from "./OAuthAuthorizationCard.tsx";
 import OAuthDecisionButtons, { type OAuthDecisionAction } from "./OAuthDecisionButtons.tsx";
 import OAuthResultCard from "./OAuthResultCard.tsx";
+import RealNameConfirmDialog from "./RealNameConfirmDialog.tsx";
 
 type Decision = "approved" | "denied" | null;
 
@@ -26,6 +28,7 @@ export default function DeviceAuthorization({ userCode }: DeviceAuthorizationPro
   const [action, setAction] = useState<OAuthDecisionAction>(null);
   const [allowNotifications, setAllowNotifications] = useState(false);
   const [allowStats, setAllowStats] = useState(false);
+  const [confirmRealName, setConfirmRealName] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,6 +94,16 @@ export default function DeviceAuthorization({ userCode }: DeviceAuthorizationPro
     [action, preview, allowNotifications, allowStats],
   );
 
+  const needsRealNameConfirm = preview !== null && hasRealNamePermission(preview.permissions);
+
+  const handleApprove = useCallback(() => {
+    if (needsRealNameConfirm) {
+      setConfirmRealName(true);
+      return;
+    }
+    void decide(true);
+  }, [decide, needsRealNameConfirm]);
+
   const status = decision ?? preview?.status ?? null;
 
   if (status === "approved" || status === "denied") {
@@ -98,36 +111,50 @@ export default function DeviceAuthorization({ userCode }: DeviceAuthorizationPro
   }
 
   return (
-    <OAuthAuthorizationCard
-      app={preview?.app}
-      error={loadError}
-      extra={
-        preview ? (
-          <ConsentOptions
-            allowNotifications={allowNotifications}
-            allowStats={allowStats}
-            disabled={action !== null}
-            notificationsAvailable={preview.notifications_available}
-            onAllowNotificationsChange={setAllowNotifications}
-            onAllowStatsChange={setAllowStats}
-            statsAvailable={preview.stats_available}
-            userNotificationsEnabled={preview.user_notifications_enabled}
-          />
-        ) : null
-      }
-      footer={
-        preview ? (
-          <OAuthDecisionButtons
-            action={action}
-            onApprove={() => void decide(true)}
-            onDeny={() => void decide(false)}
-          />
-        ) : null
-      }
-      loading={loading}
-      loadingText="正在加载设备授权信息…"
-      onBack={handleBack}
-      permissions={preview?.permissions}
-    />
+    <>
+      <OAuthAuthorizationCard
+        app={preview?.app}
+        error={loadError}
+        extra={
+          preview ? (
+            <ConsentOptions
+              allowNotifications={allowNotifications}
+              allowStats={allowStats}
+              disabled={action !== null}
+              experienceAvailable={preview.experience_available}
+              notificationsAvailable={preview.notifications_available}
+              onAllowNotificationsChange={setAllowNotifications}
+              onAllowStatsChange={setAllowStats}
+              statsAvailable={preview.stats_available}
+              userNotificationsEnabled={preview.user_notifications_enabled}
+            />
+          ) : null
+        }
+        footer={
+          preview ? (
+            <OAuthDecisionButtons
+              action={action}
+              onApprove={handleApprove}
+              onDeny={() => void decide(false)}
+            />
+          ) : null
+        }
+        loading={loading}
+        loadingText="正在加载设备授权信息…"
+        onBack={handleBack}
+        permissions={preview?.permissions}
+      />
+
+      <RealNameConfirmDialog
+        appName={preview?.app.name}
+        isOpen={confirmRealName}
+        loading={action !== null}
+        onConfirm={() => {
+          setConfirmRealName(false);
+          void decide(true);
+        }}
+        onOpenChange={setConfirmRealName}
+      />
+    </>
   );
 }

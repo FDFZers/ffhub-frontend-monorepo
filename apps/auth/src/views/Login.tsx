@@ -1,10 +1,9 @@
-import type { TwoFactorMethod } from "@repo/shared/api/auth/types.ts";
+import type { BannedResponse, TwoFactorMethod } from "@repo/shared/api/auth/types.ts";
 
 import { toast } from "@heroui/react";
 import {
   loginFinalize,
   loginInit,
-  type LoginInitBannedResponse,
   verifyEmail,
   verifyEmailInit,
   verifyQQ,
@@ -12,11 +11,11 @@ import {
   verifyTOTP,
 } from "@repo/shared/api/auth/api.ts";
 import { getIPInfo } from "@repo/shared/api/misc/api.ts";
+import AccountBanned from "@repo/shared/components/AccountBanned.tsx";
 import { useCallback, useEffect, useState } from "react";
 import { Helmet } from "react-helmet";
 
 import EmailCodeVerify from "../components/EmailCodeVerify.tsx";
-import Banned from "../components/login/Banned.tsx";
 import PasswordVerify from "../components/login/PasswordVerify.tsx";
 import SchoolIP from "../components/login/SchoolIP.tsx";
 import Select2FA from "../components/login/Select2FA.tsx";
@@ -28,7 +27,7 @@ import { resolvePostLoginURL } from "../utils/redirect.ts";
 type Step =
   | { kind: "school-ip"; label: string }
   | { kind: "credentials" }
-  | { kind: "banned"; ban: LoginInitBannedResponse }
+  | { kind: "banned"; ban: BannedResponse }
   | { kind: "select-2fa"; methods: TwoFactorMethod[] }
   | { kind: "email-verify" }
   | { kind: "totp" }
@@ -339,7 +338,7 @@ export default function Login() {
       {step.kind === "credentials" && (
         <PasswordVerify loading={loading} onSubmit={handleCredentials} />
       )}
-      {step.kind === "banned" && <Banned ban={step.ban} onBack={reset} />}
+      {step.kind === "banned" && <AccountBanned ban={step.ban} onBack={reset} page={false} />}
       {step.kind === "select-2fa" && (
         <Select2FA
           methods={step.methods}

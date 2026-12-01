@@ -38,7 +38,7 @@ function Identity({ type, initial, onNext, onBack }: Props) {
   const isStudent = type === "student";
   const isRealNameValid = isValidRealName(realName);
   const studentNumDigits = school === "ffqp" ? 9 : 8;
-  const isStudentNumValid = !isStudent || isValidStudentNum(studentNum, school);
+  const isStudentNumValid = !isStudent || isValidStudentNum(studentNum);
   const canSubmit = isRealNameValid && isStudentNumValid;
 
   const handleSubmit = () => {

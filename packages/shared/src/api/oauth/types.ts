@@ -20,6 +20,8 @@ export interface ConsentOptions {
   /** 应用是否有可写入的统计项。 */
   stats_available: boolean;
   allow_stats: boolean;
+  /** 管理员已允许该应用调整用户经验；授权有效期内即可生效，没有单独的开关。 */
+  experience_available: boolean;
 }
 
 /** GET /api/v1/oauth/authorize 的确认页数据。 */

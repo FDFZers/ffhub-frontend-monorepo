@@ -1,10 +1,8 @@
-import type { DateString } from "../../utils/types.ts";
 import type { School, UserType } from "../user/types.ts";
-import type { TwoFactorMethod } from "./types.ts";
+import type { BannedResponse, RegisteredTokenClaims, TwoFactorMethod } from "./types.ts";
 
 import { request } from "../api.ts";
-import { clearSessionHint, markSessionHint } from "../token.ts";
-import { API_STUDENT_ID_INTERNAL } from "../types.ts";
+import { API_STUDENT_ID, API_STUDENT_ID_INTERNAL } from "../types.ts";
 
 export interface LoginInitRequest {
   username: string;
@@ -21,15 +19,7 @@ export interface LoginInitSessionResponse {
   passed: boolean;
 }
 
-/** 账号被封禁时 init 直接返回封禁信息，不创建鉴权会话。 */
-export interface LoginInitBannedResponse {
-  banned: true;
-  reason: string;
-  /** 解封时间；永久封禁时为 null。 */
-  end_time: DateString | null;
-}
-
-export type LoginInitResponse = LoginInitSessionResponse | LoginInitBannedResponse;
+export type LoginInitResponse = LoginInitSessionResponse | BannedResponse;
 
 export function loginInit(req: LoginInitRequest): Promise<LoginInitResponse> {
   return request<LoginInitResponse>({
@@ -54,7 +44,6 @@ export async function loginFinalize(sessionID: string, password?: string): Promi
     withToken: false,
     data: password === undefined ? { session_id: sessionID } : { session_id: sessionID, password },
   });
-  markSessionHint();
 }
 
 export async function verifyEmailInit(sessionID: string): Promise<void> {
@@ -181,27 +170,13 @@ export async function passwordResetFinalize(sessionID: string, password: string)
   });
 }
 
-export async function refreshSession(): Promise<void> {
-  await request({
-    method: "POST",
-    baseURL: API_STUDENT_ID_INTERNAL,
-    url: "/auth/refresh",
-    withToken: false,
-    // 启动时用它恢复会话，超时时间短一些，避免加载遮罩等待过久。
-    timeout: 10_000,
-  });
-  markSessionHint();
-}
-
 export async function logout(): Promise<void> {
   await request({
     method: "POST",
     baseURL: API_STUDENT_ID_INTERNAL,
     url: "/auth/logout",
     withToken: false,
-    // 访问令牌过期时先走一次 refresh 再重试登出，避免服务端会话仍然有效。
   });
-  clearSessionHint();
 }
 
 export interface RegisterRequest {
@@ -243,4 +218,29 @@ export async function register(req: RegisterRequest): Promise<string> {
       data: form,
     })
   ).id;
+}
+
+export type RefreshSessionResponse = BannedResponse | { banned: false };
+export async function refreshSession(): Promise<RefreshSessionResponse> {
+  return await request<RefreshSessionResponse>({
+    method: "POST",
+    baseURL: API_STUDENT_ID_INTERNAL,
+    url: "/auth/refresh",
+    withToken: false,
+    skipRefresh: true,
+  });
+}
+
+/**
+ * 取当前访问令牌的可读声明。
+ * 访问令牌过期（401）时由 axios 拦截器用 session_token 刷新并自动重试；
+ * 刷新失败后抛出的 401 表示确实没有有效会话。
+ */
+export async function getClaims(): Promise<RegisteredTokenClaims> {
+  return await request<RegisteredTokenClaims>({
+    method: "GET",
+    baseURL: API_STUDENT_ID,
+    url: "/auth/claims",
+    refreshWithoutToken: true,
+  });
 }

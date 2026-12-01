@@ -1,4 +1,4 @@
-import type { SearchInfo, SearchRequest, SearchResponse } from "../search/types.ts";
+import type { SearchInfo, SearchRequest, SearchResponse } from "../search.ts";
 import type {
   AppAuthStatus,
   AppClientType,
@@ -73,7 +73,6 @@ export interface UpdateAppRequest {
   client_type?: AppClientType;
   redirect_uris?: string[];
   requested_perms?: string[];
-  /** 仅管理员可修改：是否允许该应用增加用户经验。 */
   experience_enabled?: boolean;
 }
 

@@ -10,7 +10,11 @@ import {
   Typography,
 } from "@heroui/react";
 import Tooltip from "@repo/shared/components/Tooltip.tsx";
-import { isValidNickname, isValidUsername } from "@repo/shared/utils/validation.ts";
+import {
+  isReservedUsername,
+  isValidNickname,
+  isValidUsername,
+} from "@repo/shared/utils/validation.ts";
 import { LucideHash, LucideInfo } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -25,7 +29,8 @@ function Username({ initial, onNext }: Props) {
   const [username, setUsername] = useState(initial.username);
   const [nickname, setNickname] = useState(initial.nickname);
 
-  const isUsernameValid = isValidUsername(username);
+  const isUsernameReserved = isReservedUsername(username);
+  const isUsernameValid = isValidUsername(username) && !isUsernameReserved;
   // 昵称是选填项；留空时后端会使用用户名作为展示名。
   const isNicknameValid = nickname === "" || isValidNickname(nickname);
   const isNicknameInvalid = nickname !== "" && !isNicknameValid;
@@ -75,11 +80,14 @@ function Username({ initial, onNext }: Props) {
                     <li>大小写字母</li>
                     <li>数字</li>
                     <li>连字符和下划线</li>
+                    <li>不能包含 admin、fdfz 等系统保留词</li>
                   </ul>
                 </Tooltip.Content>
               </Tooltip>
             </div>
-            <FieldError>请输入有效的用户名</FieldError>
+            <FieldError>
+              {isUsernameReserved ? "该用户名为系统保留名称，请更换" : "请输入有效的用户名"}
+            </FieldError>
           </TextField>
           <TextField name="nickname" type="text" isInvalid={isNicknameInvalid}>
             <Label>昵称（可选）</Label>
