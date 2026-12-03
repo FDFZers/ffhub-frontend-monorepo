@@ -12,6 +12,7 @@ import {
 } from "@repo/shared/api/auth/api.ts";
 import { getIPInfo } from "@repo/shared/api/misc/api.ts";
 import AccountBanned from "@repo/shared/components/AccountBanned.tsx";
+import { useUserStore } from "@repo/shared/stores/user.ts";
 import { useCallback, useEffect, useState } from "react";
 import { Helmet } from "react-helmet";
 
@@ -39,6 +40,7 @@ export default function Login() {
   const [sessionID, setSessionID] = useState<string | null>(null);
   const [availableMethods, setAvailableMethods] = useState<TwoFactorMethod[]>([]);
   const [loading, setLoading] = useState(false);
+  const [isSchoolIP, setIsSchoolIP] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -47,6 +49,7 @@ export default function Login() {
         const info = await getIPInfo();
         const label = info.type;
         if (cancelled || !label) return;
+        setIsSchoolIP(true);
         setStep((current) =>
           current.kind === "credentials" ? { kind: "school-ip", label } : current,
         );
@@ -91,7 +94,8 @@ export default function Login() {
           return false;
         }
 
-        // 登录已经成功（Cookie 已写入），直接跳转，后续令牌校验由目标应用完成。
+        // 登录已经成功（Cookie 已写入）：把访问令牌同步到 Store，供后续刷新判断。
+        useUserStore.getState().syncAccessToken();
         window.location.replace(resolvePostLoginURL(window.location.search));
         return true;
       } finally {
@@ -179,7 +183,7 @@ export default function Login() {
       const res = await loginInit({
         username,
         password,
-        is_temporary: !remember,
+        is_temporary: isSchoolIP || !remember,
         altcha_payload: altchaPayload,
       });
 
@@ -336,7 +340,7 @@ export default function Login() {
         <SchoolIP label={step.label} onSubmit={() => setStep({ kind: "credentials" })} />
       )}
       {step.kind === "credentials" && (
-        <PasswordVerify loading={loading} onSubmit={handleCredentials} />
+        <PasswordVerify loading={loading} temporaryOnly={isSchoolIP} onSubmit={handleCredentials} />
       )}
       {step.kind === "banned" && <AccountBanned ban={step.ban} onBack={reset} page={false} />}
       {step.kind === "select-2fa" && (

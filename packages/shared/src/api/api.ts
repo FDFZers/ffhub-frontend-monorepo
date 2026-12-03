@@ -69,6 +69,7 @@ async function attemptRefresh(): Promise<"ok" | "banned"> {
     useUserStore.getState().markBanned(ban);
     return "banned";
   }
+  useUserStore.getState().syncAccessToken();
   return "ok";
 }
 
@@ -135,7 +136,16 @@ function setupInterceptors(client: AxiosInstance): void {
 
     const withToken = config.withToken ?? true;
     if (withToken) {
-      const token = cookies.get(ACCESS_TOKEN_KEY);
+      const cookieToken = cookies.get(ACCESS_TOKEN_KEY) ?? null;
+      const store = useUserStore.getState();
+      if (cookieToken && cookieToken !== store.accessToken) {
+        store.setAccessToken(cookieToken);
+      }
+
+      // 访问令牌 Cookie 的 maxAge 与令牌 TTL 一致，15 分钟后浏览器会删除它。
+      // Store 里保留副本，既能判断“曾经持有令牌”，又能在请求返回 token_expired
+      // 时触发刷新，而不是因为 Cookie 消失被当成访客直接失败。
+      const token = cookieToken ?? store.accessToken;
       if (token) {
         config._hadToken = true;
         if (config.headers instanceof axios.AxiosHeaders) {

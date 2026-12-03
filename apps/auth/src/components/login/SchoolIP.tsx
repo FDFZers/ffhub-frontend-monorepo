@@ -27,7 +27,7 @@ function SchoolIP({ label, onSubmit }: { label: string; onSubmit: () => void }) 
         <span {...fade(0, "mb-1 text-center text-2xl font-semibold")}>欢迎，</span>
         <span {...fade(STEP_MS, "mb-5 text-center text-4xl font-bold")}>{label}</span>
         <span {...fade(2 * STEP_MS, "text-muted text-center text-sm")}>
-          校园网登录将自动跳过二次验证
+          校园网登录将自动跳过二次验证，且仅创建临时会话
         </span>
       </Card.Content>
 

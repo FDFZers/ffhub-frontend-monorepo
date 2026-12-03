@@ -80,7 +80,7 @@ function Username({ initial, onNext }: Props) {
                     <li>大小写字母</li>
                     <li>数字</li>
                     <li>连字符和下划线</li>
-                    <li>不能包含 admin、fdfz 等系统保留词</li>
+                    <li>不能包含 admin 等系统保留词</li>
                   </ul>
                 </Tooltip.Content>
               </Tooltip>

@@ -18,10 +18,12 @@ import Altcha, { type AltchaHandle } from "../Altcha.tsx";
 
 interface Props {
   loading?: boolean;
+  /** 校园网登录只能创建临时会话。 */
+  temporaryOnly?: boolean;
   onSubmit: (username: string, password: string, remember: boolean, altchaPayload: string) => void;
 }
 
-function PasswordVerify({ loading, onSubmit }: Props) {
+function PasswordVerify({ loading, onSubmit, temporaryOnly = false }: Props) {
   const navigate = useNavigate();
   const altchaRef = useRef<AltchaHandle>(null);
 
@@ -38,7 +40,7 @@ function PasswordVerify({ loading, onSubmit }: Props) {
   const handleSubmit = () => {
     if (!isUsernameValid || !isPasswordValid || !altchaPayload) return;
 
-    onSubmit(username, password, remember, altchaPayload);
+    onSubmit(username, password, temporaryOnly ? false : remember, altchaPayload);
     altchaRef.current?.reset();
   };
 
@@ -113,20 +115,26 @@ function PasswordVerify({ loading, onSubmit }: Props) {
           <Label>人机验证</Label>
           <Altcha onPayload={setAltchaPayload} ref={altchaRef} />
         </div>
-        <div className="flex justify-between">
-          <Checkbox
-            name="remember"
-            variant="secondary"
-            isSelected={remember}
-            onChange={setRemember}
-          >
-            <Checkbox.Content>
-              <Checkbox.Control>
-                <Checkbox.Indicator />
-              </Checkbox.Control>
-              记住此设备
-            </Checkbox.Content>
-          </Checkbox>
+        <div className="flex justify-between gap-3">
+          {temporaryOnly ? (
+            <Typography color="muted" type="body-sm">
+              校园网登录仅支持临时会话
+            </Typography>
+          ) : (
+            <Checkbox
+              name="remember"
+              variant="secondary"
+              isSelected={remember}
+              onChange={setRemember}
+            >
+              <Checkbox.Content>
+                <Checkbox.Control>
+                  <Checkbox.Indicator />
+                </Checkbox.Control>
+                记住此设备
+              </Checkbox.Content>
+            </Checkbox>
+          )}
           <Link
             className="text-accent hover:text-accent-hover text-sm no-underline"
             onPress={() => navigate("/reset_password")}

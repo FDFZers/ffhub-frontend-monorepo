@@ -1,8 +1,32 @@
 import tailwindcss from "@tailwindcss/vite";
 import legacy from "@vitejs/plugin-legacy";
 import react from "@vitejs/plugin-react";
+import { execSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import TailwindLegacyPlugin from "vite-plugin-tailwind-legacy";
 import { defineConfig, lazyPlugins } from "vite-plus";
+
+function gitCommit(): string {
+  try {
+    return execSync("git rev-parse HEAD", {
+      cwd: fileURLToPath(new URL(".", import.meta.url)),
+      encoding: "utf8",
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+
+const frontendCommit = process.env.VITE_COMMIT || gitCommit();
+
+function versionMetaPlugin(commit: string) {
+  return {
+    name: "ffhub-version-meta",
+    transformIndexHtml(html: string) {
+      return html.replace("</head>", `<meta name="app-commit" content="${commit}" /></head>`);
+    },
+  };
+}
 
 function randomString(length: number) {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -21,6 +45,7 @@ export default defineConfig({
   plugins: lazyPlugins(() => [
     react(),
     tailwindcss(),
+    versionMetaPlugin(frontendCommit),
     legacy({
       // js 兼容图书馆的烂电脑
       targets: ["Chrome >= 90", "Firefox >= 88"],

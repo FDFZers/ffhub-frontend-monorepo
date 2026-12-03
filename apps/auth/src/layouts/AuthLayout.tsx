@@ -1,6 +1,61 @@
+import type { VersionResponse } from "@repo/shared/api/misc/api.ts";
+
 import { Card, Typography } from "@heroui/react";
+import { getVersion } from "@repo/shared/api/misc/api.ts";
 import DynamicDiv from "@repo/shared/components/DynamicDiv.tsx";
+import { useEffect, useState } from "react";
 import { Outlet } from "react-router";
+
+function readFrontendCommit(): string {
+  return document.querySelector<HTMLMetaElement>('meta[name="app-commit"]')?.content ?? "";
+}
+
+function shortCommit(commit: string | null | undefined): string {
+  const value = commit?.trim();
+  return value ? value.slice(0, 8) : "未知";
+}
+
+function AuthFooter() {
+  const [frontendCommit] = useState(readFrontendCommit);
+  const [backend, setBackend] = useState<VersionResponse | null>(null);
+  const [backendFailed, setBackendFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getVersion()
+      .then((version) => {
+        if (!cancelled) setBackend(version);
+      })
+      .catch(() => {
+        if (!cancelled) setBackendFailed(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const backendCommit = backend ? shortCommit(backend.commit) : backendFailed ? "未知" : "…";
+  const backendTitle = backend
+    ? `${backend.commit}\n构建时间：${backend.build_time}`
+    : backendFailed
+      ? "后端版本获取失败"
+      : "正在获取后端版本";
+
+  return (
+    <div className="text-muted mt-4 flex flex-col items-center gap-1 text-center text-xs sm:mt-6">
+      <p className="font-mono">
+        Frontend <span title={frontendCommit || "未知"}>{shortCommit(frontendCommit)}</span>
+        <span aria-hidden="true" className="mx-1">
+          ·
+        </span>
+        Backend <span title={backendTitle}>{backendCommit}</span>
+      </p>
+      <p>复旦附中数字资源站 · FFHub</p>
+    </div>
+  );
+}
 
 function AuthLayout() {
   return (
@@ -22,7 +77,7 @@ function AuthLayout() {
         </DynamicDiv>
       </Card>
 
-      <p className="text-muted mt-4 text-center text-xs sm:mt-6">复旦附中数字资源站 · FFHub</p>
+      <AuthFooter />
     </div>
   );
 }

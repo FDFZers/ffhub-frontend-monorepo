@@ -46,24 +46,22 @@ export default function StatusCard({
 }: StatusCardProps) {
   const body = (
     <>
-      <Card.Header>
-        <div className="flex items-center gap-3">
-          <span
-            className={clsx(
-              "flex size-12 shrink-0 items-center justify-center rounded-xl",
-              TONE_CLASSES[tone],
-            )}
-          >
-            <Icon aria-hidden className="size-6" />
-          </span>
-          <div className="flex min-w-0 flex-col">
-            <Card.Title>{title}</Card.Title>
-            {description ? <Card.Description>{description}</Card.Description> : null}
-          </div>
+      <Card.Header className="mb-4 flex flex-row items-center gap-3">
+        <span
+          className={clsx(
+            "flex size-12 shrink-0 items-center justify-center rounded-xl",
+            TONE_CLASSES[tone],
+          )}
+        >
+          <Icon aria-hidden className="size-6" />
+        </span>
+        <div className="flex min-w-0 flex-col">
+          <Card.Title>{title}</Card.Title>
+          {description ? <Card.Description>{description}</Card.Description> : null}
         </div>
       </Card.Header>
       {children ? <Card.Content>{children}</Card.Content> : null}
-      {footer ? <Card.Footer>{footer}</Card.Footer> : null}
+      {footer ? <Card.Footer className="mt-4">{footer}</Card.Footer> : null}
     </>
   );
 
