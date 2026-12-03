@@ -64,7 +64,9 @@ function LoadingOverlay({ ready, children }: LoadingOverlayProps) {
             <img src="/assets/images/fdfz.png" alt="" className="size-28" />
             <div>
               <h1 className="m-0 mb-2 text-5xl font-semibold">复旦附中数字资源站</h1>
-              <h2 className="text-muted m-0 text-2xl font-semibold">FDFZHub · Made with love by FDFZers</h2>
+              <h2 className="text-muted m-0 text-2xl font-semibold">
+                FDFZHub · Made with love by FDFZers
+              </h2>
             </div>
           </div>
 

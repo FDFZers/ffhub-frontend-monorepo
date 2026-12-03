@@ -16,7 +16,7 @@ function shortCommit(commit: string | null | undefined): string {
 }
 
 function AuthFooter() {
-  const [frontendCommit] = useState(readFrontendCommit);
+  const [frontendCommit] = useState(() => (import.meta.env.DEV ? "dev" : readFrontendCommit()));
   const [backend, setBackend] = useState<VersionResponse | null>(null);
   const [backendFailed, setBackendFailed] = useState(false);
 

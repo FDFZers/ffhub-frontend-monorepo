@@ -43,23 +43,19 @@ export default function App() {
               }
             />
 
-            <Route element={<RequireGuest />}>
-              <Route element={<AuthLayout />}>
+            <Route element={<AuthLayout />}>
+              <Route element={<RequireGuest />}>
                 <Route path="/login" element={<Login />} />
               </Route>
-            </Route>
 
-            {/* 登录与未登录都可以访问，只拦截封禁账号 */}
-            <Route element={<RequireNotBanned />}>
-              <Route element={<AuthLayout />}>
+              {/* 登录与未登录都可以访问，只拦截封禁账号 */}
+              <Route element={<RequireNotBanned />}>
                 <Route path="/register" element={<Register />} />
                 <Route path="/reset_password" element={<ResetPassword />} />
                 <Route path="/reg_status" element={<RegStatus />} />
               </Route>
-            </Route>
 
-            <Route element={<RequireAuth loginURL="/login" />}>
-              <Route element={<AuthLayout />}>
+              <Route element={<RequireAuth loginURL="/login" />}>
                 <Route path="/oauth/authorize" element={<OAuthAuthorize />} />
                 <Route path="/oauth/device" element={<OAuthDevice />} />
               </Route>
