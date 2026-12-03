@@ -3,6 +3,7 @@ import type { VersionResponse } from "@repo/shared/api/misc/api.ts";
 import { Card, Typography } from "@heroui/react";
 import { getVersion } from "@repo/shared/api/misc/api.ts";
 import DynamicDiv from "@repo/shared/components/DynamicDiv.tsx";
+import { useUserStore } from "@repo/shared/stores/user.ts";
 import { useEffect, useState } from "react";
 import { Outlet } from "react-router";
 
@@ -58,6 +59,11 @@ function AuthFooter() {
 }
 
 function AuthLayout() {
+  const status = useUserStore((state) => state.status);
+
+  // 封禁 / 服务不可用页本身是全屏布局，不能再嵌进登录卡片的 AuthLayout 里。
+  if (status === "banned" || status === "unavailable") return <Outlet />;
+
   return (
     <div className="flex h-full w-full flex-col items-center justify-evenly md:justify-center">
       <div className="mb-8 flex items-center justify-center gap-4">
